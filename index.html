@@ -1,0 +1,55 @@
+<div class="exclude-header">
+  <label>
+    <input type="checkbox" id="selectAllExclude" onchange="toggleSelectAllExclude(this.checked)">
+    全選
+  </label>
+</div>
+<div id="excludeList">載入中...</div>
+
+<script>
+  const SHEET_API_URL = '你的_APPS_SCRIPT_WEB_APP_URL';
+  let participants = [];
+
+  async function loadParticipantsFromSheet() {
+    const container = document.getElementById('excludeList');
+    try {
+      const res = await fetch(SHEET_API_URL);
+      if (!res.ok) throw new Error('讀取試算表失敗');
+      const data = await res.json();
+      participants = (data.names || []).map((item) => item.name);
+      renderExcludeList(participants);
+    } catch (err) {
+      container.textContent = '無法讀取試算表人名，請確認權限或網址。';
+      console.error(err);
+    }
+  }
+
+  function renderExcludeList(names) {
+    const container = document.getElementById('excludeList');
+    container.innerHTML = names.map((name) => `
+      <label>
+        <input type="checkbox" class="exclude-item" value="${name}" onchange="syncSelectAllExclude()">
+        ${name}
+      </label>
+    `).join('');
+    syncSelectAllExclude();
+  }
+
+  function toggleSelectAllExclude(checked) {
+    document.querySelectorAll('#excludeList .exclude-item').forEach((el) => {
+      el.checked = checked;
+    });
+    syncSelectAllExclude();
+  }
+
+  function syncSelectAllExclude() {
+    const selectAll = document.getElementById('selectAllExclude');
+    const items = Array.from(document.querySelectorAll('#excludeList .exclude-item'));
+    if (!selectAll) return;
+    const checkedCount = items.filter((el) => el.checked).length;
+    selectAll.checked = items.length > 0 && checkedCount === items.length;
+    selectAll.indeterminate = checkedCount > 0 && checkedCount < items.length;
+  }
+
+  loadParticipantsFromSheet();
+</script>
