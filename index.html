@@ -363,7 +363,10 @@
         <section class="panel">
           <div class="panel-head">
             <span id="excludeTitle">排除規則設定</span>
-            <button onclick="clearCurrentExclusions()">清除此人排除</button>
+            <div style="display:flex;gap:8px;">
+              <button onclick="selectAllExclusions()">全選</button>
+              <button onclick="clearCurrentExclusions()">清除此人排除</button>
+            </div>
           </div>
           <div class="exclude-body">
             <div class="muted">勾選代表「<strong id="selectedPlayerLabel">-</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
@@ -606,6 +609,16 @@
         };
         grid.appendChild(label);
       });
+    }
+
+    function selectAllExclusions() {
+      if (!selectedPlayer) return;
+      state.exclusions[selectedPlayer] = state.players
+        .filter(p => p.name !== selectedPlayer)
+        .map(p => p.name);
+      saveState();
+      renderPlayerList();
+      renderExcludeGrid();
     }
 
     function clearCurrentExclusions() {
