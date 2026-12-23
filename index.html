@@ -1,8 +1,6 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<html lang="zh-Hant"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>交換禮物抽籤系統</title>
   <style>
     :root {
@@ -339,8 +337,8 @@
     <main>
       <div class="status-bar">
         <div>
-          <span class="badge" id="sourceBadge">已載入內建 12 位玩家</span>
-          <span class="muted" id="statusText" style="margin-left:8px;">已自動排除抽到自己；點選左側玩家可在右側設定排除對象。</span>
+          <span class="badge" id="sourceBadge">尚未載入玩家</span>
+          <span class="muted" id="statusText" style="margin-left:8px;">請從「後端讀取 / 同步」載入名單，或在下方新增玩家。</span>
         </div>
         <div id="drawMsg" class="error"></div>
       </div>
@@ -349,24 +347,24 @@
         <section class="panel">
           <div class="panel-head">
             <span>玩家清單 (<span id="playerCount">0</span>)</span>
-            <button onclick="resetBuiltInData()">重設預設</button>
+            <button onclick="clearPlayers()">清空名單</button>
           </div>
-          <ul class="player-list" id="playerList"></ul>
+          <ul class="player-list" id="playerList"><li class="muted" style="padding:16px;text-align:center;">目前沒有玩家，請從後端讀取或在下方新增。</li></ul>
           <form class="add-row" onsubmit="addPlayer(event)">
-            <input id="newName" type="text" placeholder="玩家姓名" required />
-            <input id="newHint" type="text" placeholder="注音提示 (EX: ㄘㄑㄊ)" required />
-            <input id="newGift" type="text" placeholder="真正禮物名稱 (選填)" />
+            <input id="newName" type="text" placeholder="玩家姓名" required="">
+            <input id="newHint" type="text" placeholder="注音提示 (EX: ㄘㄑㄊ)" required="">
+            <input id="newGift" type="text" placeholder="真正禮物名稱 (選填)">
             <button type="submit" class="primary">新增</button>
           </form>
         </section>
 
         <section class="panel">
           <div class="panel-head">
-            <span id="excludeTitle">排除規則設定</span>
+            <span id="excludeTitle">排除規則設定 — 未選擇</span>
             <button onclick="clearCurrentExclusions()">清除此人排除</button>
           </div>
           <div class="exclude-body">
-            <div class="muted">勾選代表「<strong id="selectedPlayerLabel">-</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
+            <div class="muted">勾選代表「<strong id="selectedPlayerLabel">未選擇</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
             <div class="exclude-grid" id="excludeGrid"></div>
           </div>
         </section>
@@ -415,11 +413,11 @@
         </label>
         <label>
           <div class="muted">後端網址 / Google Sheet ID</div>
-          <input id="backendEndpoint" type="text" value="1SJjWt5pzpG0lg2OAXsT2f6tv886h-pHc7YTt1Mo3Gw8" />
+          <input id="backendEndpoint" type="text" placeholder="輸入 Google Sheet ID 或 API 網址">
         </label>
         <label>
           <div class="muted">主持人 PIN 碼（預設 1234）</div>
-          <input id="hostPinInput" type="password" value="1234" />
+          <input id="hostPinInput" type="password" value="1234">
         </label>
         <div id="backendFeedback" class="muted"></div>
       </div>
@@ -441,7 +439,7 @@
         <div id="pinGate">
           <p class="muted">請輸入主持人 PIN 碼以檢視完整抽籤結果（預設 1234）：</p>
           <div style="display:flex;gap:8px;">
-            <input id="unlockPinInput" type="password" placeholder="輸入 PIN 碼" />
+            <input id="unlockPinInput" type="password" placeholder="輸入 PIN 碼">
             <button class="primary" onclick="unlockResults()">解鎖</button>
           </div>
           <div id="pinError" class="error" style="margin-top:6px;"></div>
@@ -467,22 +465,7 @@
   </div>
 
   <script>
-    const BUILTIN_PLAYERS = [
-      { name: "林芝均", hint: "ㄆㄍㄉㄉ", gift: "蘋果地墊" },
-      { name: "朱芯涔", hint: "ㄅㄎㄇㄎㄅ", gift: "寶可夢卡包" },
-      { name: "吳欣芸", hint: "ㄊㄅㄉㄇㄗ", gift: "特別的帽子" },
-      { name: "江玫臻", hint: "ㄒㄨㄑㄎㄌ", gift: "雪吻巧克力" },
-      { name: "翁睿妍", hint: "ㄨㄕㄓㄊ", gift: "衛生紙套" },
-      { name: "陳姵圻", hint: "ㄕㄋㄒㄅ", gift: "收納小包" },
-      { name: "程鈺涵", hint: "ㄅㄜㄨㄨ", gift: "白鵝娃娃" },
-      { name: "彤彤琳", hint: "ㄨㄧㄌㄆㄗㄏㄌㄩㄅㄉ", gift: "無印良品綜合兩用筆袋" },
-      { name: "林金蕙", hint: "ㄏㄅㄘㄐ", gift: "環保餐具" },
-      { name: "謝芯彤", hint: "ㄔㄉ", gift: "吃的" },
-      { name: "鄭伊淇", hint: "ㄕㄩㄨㄐㄒㄨ", gift: "實用文具小物" },
-      { name: "王映涵", hint: "ㄐ一ㄨㄐ", gift: "解壓玩具" }
-    ];
-
-    const STORAGE_KEY = "gift_exchange_state_v1";
+    const STORAGE_KEY = "gift_exchange_state_v2";
 
     let state = loadState();
     let selectedPlayer = state.players[0]?.name || "";
@@ -492,23 +475,23 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.players) && parsed.players.length > 0) {
+          if (Array.isArray(parsed.players)) {
             return {
               players: parsed.players,
               exclusions: parsed.exclusions || {},
               assignments: parsed.assignments || {},
               hostPin: parsed.hostPin || "1234",
-              sourceLabel: parsed.sourceLabel || "已載入本機儲存資料"
+              sourceLabel: parsed.sourceLabel || (parsed.players.length ? `已載入 ${parsed.players.length} 位玩家` : "尚未載入玩家")
             };
           }
         }
       } catch (_) {}
       return {
-        players: BUILTIN_PLAYERS.map(p => ({ ...p })),
+        players: [],
         exclusions: {},
         assignments: {},
         hostPin: "1234",
-        sourceLabel: "已載入內建 12 位玩家"
+        sourceLabel: "尚未載入玩家"
       };
     }
 
@@ -516,12 +499,12 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    function resetBuiltInData() {
-      state.players = BUILTIN_PLAYERS.map(p => ({ ...p }));
+    function clearPlayers() {
+      state.players = [];
       state.exclusions = {};
       state.assignments = {};
-      state.sourceLabel = "已重設為內建 12 位玩家";
-      selectedPlayer = state.players[0]?.name || "";
+      state.sourceLabel = "尚未載入玩家";
+      selectedPlayer = "";
       saveState();
       renderAll();
     }
@@ -572,6 +555,10 @@
     function renderPlayerList() {
       const ul = document.getElementById("playerList");
       ul.innerHTML = "";
+      if (!state.players.length) {
+        ul.innerHTML = '<li class="muted" style="padding:16px;text-align:center;">目前沒有玩家，請從後端讀取或在下方新增。</li>';
+        return;
+      }
       state.players.forEach(p => {
         const li = document.createElement("li");
         li.className = "player-item" + (p.name === selectedPlayer ? " active" : "");
@@ -639,6 +626,8 @@
       }
       state.players.push({ name, hint, gift });
       state.assignments = {};
+      state.sourceLabel = `已載入 ${state.players.length} 位玩家`;
+      if (!selectedPlayer) selectedPlayer = name;
       saveState();
       e.target.reset();
       renderAll();
@@ -792,6 +781,10 @@
       const endpoint = document.getElementById("backendEndpoint").value.trim();
       const pin = document.getElementById("hostPinInput").value.trim() || "1234";
       const fb = document.getElementById("backendFeedback");
+      if (!endpoint) {
+        fb.textContent = "請輸入後端網址或 Google Sheet ID。";
+        return;
+      }
       fb.textContent = "讀取中...";
 
       try {
@@ -910,5 +903,6 @@
       renderAll();
     }
   </script>
-</body>
-</html>
+
+
+</body></html>
