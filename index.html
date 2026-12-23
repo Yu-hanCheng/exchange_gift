@@ -1,6 +1,8 @@
-<html lang="zh-Hant"><head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>交換禮物抽籤系統</title>
   <style>
     :root {
@@ -349,22 +351,22 @@
             <span>玩家清單 (<span id="playerCount">0</span>)</span>
             <button onclick="clearPlayers()">清空名單</button>
           </div>
-          <ul class="player-list" id="playerList"><li class="muted" style="padding:16px;text-align:center;">目前沒有玩家，請從後端讀取或在下方新增。</li></ul>
+          <ul class="player-list" id="playerList"></ul>
           <form class="add-row" onsubmit="addPlayer(event)">
-            <input id="newName" type="text" placeholder="玩家姓名" required="">
-            <input id="newHint" type="text" placeholder="注音提示 (EX: ㄘㄑㄊ)" required="">
-            <input id="newGift" type="text" placeholder="真正禮物名稱 (選填)">
+            <input id="newName" type="text" placeholder="玩家姓名" required />
+            <input id="newHint" type="text" placeholder="注音提示 (EX: ㄘㄑㄊ)" required />
+            <input id="newGift" type="text" placeholder="真正禮物名稱 (選填)" />
             <button type="submit" class="primary">新增</button>
           </form>
         </section>
 
         <section class="panel">
           <div class="panel-head">
-            <span id="excludeTitle">排除規則設定 — 未選擇</span>
+            <span id="excludeTitle">排除規則設定</span>
             <button onclick="clearCurrentExclusions()">清除此人排除</button>
           </div>
           <div class="exclude-body">
-            <div class="muted">勾選代表「<strong id="selectedPlayerLabel">未選擇</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
+            <div class="muted">勾選代表「<strong id="selectedPlayerLabel">-</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
             <div class="exclude-grid" id="excludeGrid"></div>
           </div>
         </section>
@@ -413,11 +415,11 @@
         </label>
         <label>
           <div class="muted">後端網址 / Google Sheet ID</div>
-          <input id="backendEndpoint" type="text" placeholder="輸入 Google Sheet ID 或 API 網址">
+          <input id="backendEndpoint" type="text" placeholder="輸入 Google Sheet ID 或 API 網址" />
         </label>
         <label>
           <div class="muted">主持人 PIN 碼（預設 1234）</div>
-          <input id="hostPinInput" type="password" value="1234">
+          <input id="hostPinInput" type="password" value="1234" />
         </label>
         <div id="backendFeedback" class="muted"></div>
       </div>
@@ -439,7 +441,7 @@
         <div id="pinGate">
           <p class="muted">請輸入主持人 PIN 碼以檢視完整抽籤結果（預設 1234）：</p>
           <div style="display:flex;gap:8px;">
-            <input id="unlockPinInput" type="password" placeholder="輸入 PIN 碼">
+            <input id="unlockPinInput" type="password" placeholder="輸入 PIN 碼" />
             <button class="primary" onclick="unlockResults()">解鎖</button>
           </div>
           <div id="pinError" class="error" style="margin-top:6px;"></div>
@@ -903,6 +905,5 @@
       renderAll();
     }
   </script>
-
-
-</body></html>
+</body>
+</html>
