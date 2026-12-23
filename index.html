@@ -1,55 +1,914 @@
-<div class="exclude-header">
-  <label>
-    <input type="checkbox" id="selectAllExclude" onchange="toggleSelectAllExclude(this.checked)">
-    全選
-  </label>
-</div>
-<div id="excludeList">載入中...</div>
-
-<script>
-  const SHEET_API_URL = '你的_APPS_SCRIPT_WEB_APP_URL';
-  let participants = [];
-
-  async function loadParticipantsFromSheet() {
-    const container = document.getElementById('excludeList');
-    try {
-      const res = await fetch(SHEET_API_URL);
-      if (!res.ok) throw new Error('讀取試算表失敗');
-      const data = await res.json();
-      participants = (data.names || []).map((item) => item.name);
-      renderExcludeList(participants);
-    } catch (err) {
-      container.textContent = '無法讀取試算表人名，請確認權限或網址。';
-      console.error(err);
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交換禮物抽籤系統</title>
+  <style>
+    :root {
+      --bg: #f7f4ef;
+      --card: #ffffff;
+      --ink: #1f2421;
+      --muted: #66706a;
+      --line: #e3ddd3;
+      --accent: #c84b31;
+      --accent-dark: #a63a23;
+      --accent-soft: #fdf1ee;
+      --ok: #1f7a52;
+      --ok-soft: #e9f6ef;
+      --warn: #9a5b13;
+      --warn-soft: #fff5e6;
+      --radius: 14px;
     }
-  }
 
-  function renderExcludeList(names) {
-    const container = document.getElementById('excludeList');
-    container.innerHTML = names.map((name) => `
-      <label>
-        <input type="checkbox" class="exclude-item" value="${name}" onchange="syncSelectAllExclude()">
-        ${name}
-      </label>
-    `).join('');
-    syncSelectAllExclude();
-  }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
 
-  function toggleSelectAllExclude(checked) {
-    document.querySelectorAll('#excludeList .exclude-item').forEach((el) => {
-      el.checked = checked;
-    });
-    syncSelectAllExclude();
-  }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 18px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
 
-  function syncSelectAllExclude() {
-    const selectAll = document.getElementById('selectAllExclude');
-    const items = Array.from(document.querySelectorAll('#excludeList .exclude-item'));
-    if (!selectAll) return;
-    const checkedCount = items.filter((el) => el.checked).length;
-    selectAll.checked = items.length > 0 && checkedCount === items.length;
-    selectAll.indeterminate = checkedCount > 0 && checkedCount < items.length;
-  }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-  loadParticipantsFromSheet();
-</script>
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    button:hover { border-color: #c5bdb0; background: #faf8f5; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--accent-dark); }
+    button.soft { background: var(--accent-soft); color: var(--accent-dark); border-color: #f3cfc6; }
+    button.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+
+    main {
+      max-width: 1200px;
+      margin: 22px auto;
+      padding: 0 20px 60px;
+    }
+
+    .status-bar {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.92rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .player-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px;
+      max-height: 540px;
+      overflow: auto;
+    }
+
+    .player-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      margin-bottom: 4px;
+    }
+
+    .player-item:hover { background: #faf8f5; }
+    .player-item.active {
+      background: var(--accent-soft);
+      border-color: #f0c6bc;
+    }
+
+    .player-meta { font-size: 0.82rem; color: var(--muted); }
+
+    .exclude-body { padding: 16px; }
+
+    .exclude-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .exclude-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .exclude-chip.excluded {
+      background: var(--warn-soft);
+      border-color: #f0c996;
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      background: #fcfbfa;
+    }
+
+    @media (max-width: 700px) {
+      .add-row { grid-template-columns: 1fr; }
+    }
+
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .section { margin-top: 22px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th { background: #faf8f5; font-weight: 700; }
+
+    .link-box {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .link-box input {
+      font-size: 0.8rem;
+      padding: 5px 8px;
+      background: #faf8f5;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 560px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .modal-body { padding: 16px; display: grid; gap: 12px; }
+    .modal-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .player-view-card {
+      max-width: 480px;
+      margin: 48px auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    .hint-big {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 18px;
+      border-radius: 14px;
+      margin: 18px 0;
+    }
+
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .error { color: #b42318; font-size: 0.88rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- 玩家專屬抽籤檢視（僅顯示注音提示，不顯示玩家姓名與送禮者） -->
+  <div id="playerView" style="display:none;">
+    <div class="player-view-card">
+      <div class="muted">交換禮物專屬連結</div>
+      <h2 style="margin:6px 0 0;">你抽到的禮物提示</h2>
+      <div id="playerHintText" class="hint-big">---</div>
+      <p class="muted">為維持驚喜，此頁面不會顯示送禮者姓名或完整禮物名稱。</p>
+    </div>
+  </div>
+
+  <!-- 主持人控制台 -->
+  <div id="hostView">
+    <header>
+      <div class="header-inner">
+        <h1>🎁 交換禮物抽籤系統</h1>
+        <div class="toolbar">
+          <button onclick="openBackendModal()">後端讀取 / 同步</button>
+          <button class="soft" onclick="exportNameLinksCSV()">匯出人名＋連結 CSV</button>
+          <button onclick="exportCSV()">匯出完整結果 CSV</button>
+          <button class="primary" onclick="runDraw()">開始抽籤</button>
+          <button class="ok" onclick="openHostResultsModal()">主持人總表</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="status-bar">
+        <div>
+          <span class="badge" id="sourceBadge">已載入內建 12 位玩家</span>
+          <span class="muted" id="statusText" style="margin-left:8px;">已自動排除抽到自己；點選左側玩家可在右側設定排除對象。</span>
+        </div>
+        <div id="drawMsg" class="error"></div>
+      </div>
+
+      <div class="grid-2">
+        <section class="panel">
+          <div class="panel-head">
+            <span>玩家清單 (<span id="playerCount">0</span>)</span>
+            <button onclick="resetBuiltInData()">重設預設</button>
+          </div>
+          <ul class="player-list" id="playerList"></ul>
+          <form class="add-row" onsubmit="addPlayer(event)">
+            <input id="newName" type="text" placeholder="玩家姓名" required />
+            <input id="newHint" type="text" placeholder="注音提示 (EX: ㄘㄑㄊ)" required />
+            <input id="newGift" type="text" placeholder="真正禮物名稱 (選填)" />
+            <button type="submit" class="primary">新增</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <span id="excludeTitle">排除規則設定</span>
+            <button onclick="clearCurrentExclusions()">清除此人排除</button>
+          </div>
+          <div class="exclude-body">
+            <div class="muted">勾選代表「<strong id="selectedPlayerLabel">-</strong>」<strong>不能抽到</strong>的人（系統預設已排除自己）。</div>
+            <div class="exclude-grid" id="excludeGrid"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel section">
+        <div class="panel-head">
+          <span>玩家專屬抽籤連結（只含注音提示，不含姓名）</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="copyAllNameLinks(this)">複製人名＋連結清單</button>
+            <button class="soft" onclick="exportNameLinksCSV()">匯出人名＋連結 CSV</button>
+          </div>
+        </div>
+        <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:140px;">抽籤者</th>
+                <th style="width:180px;">配對狀態</th>
+                <th>專屬連結</th>
+                <th style="width:100px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="linksTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 後端同步 Modal -->
+  <div class="modal-backdrop" id="backendModal">
+    <div class="modal">
+      <div class="panel-head">
+        <span>後端讀取與同步設定</span>
+        <button onclick="closeBackendModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>
+          <div class="muted">讀取模式</div>
+          <select id="backendMode" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;">
+            <option value="gsheet">Google 試算表 (gviz CSV)</option>
+            <option value="rest">自訂 REST API (JSON)</option>
+            <option value="apps_script">Google Apps Script Web App</option>
+          </select>
+        </label>
+        <label>
+          <div class="muted">後端網址 / Google Sheet ID</div>
+          <input id="backendEndpoint" type="text" value="1SJjWt5pzpG0lg2OAXsT2f6tv886h-pHc7YTt1Mo3Gw8" />
+        </label>
+        <label>
+          <div class="muted">主持人 PIN 碼（預設 1234）</div>
+          <input id="hostPinInput" type="password" value="1234" />
+        </label>
+        <div id="backendFeedback" class="muted"></div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="closeBackendModal()">關閉</button>
+        <button class="primary" onclick="fetchFromBackend()">立即讀取</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主持人總表 Modal -->
+  <div class="modal-backdrop" id="resultsModal">
+    <div class="modal" style="max-width:720px;">
+      <div class="panel-head">
+        <span>主持人抽籤結果總表</span>
+        <button onclick="closeResultsModal()">✕</button>
+      </div>
+      <div class="modal-body" id="resultsBody">
+        <div id="pinGate">
+          <p class="muted">請輸入主持人 PIN 碼以檢視完整抽籤結果（預設 1234）：</p>
+          <div style="display:flex;gap:8px;">
+            <input id="unlockPinInput" type="password" placeholder="輸入 PIN 碼" />
+            <button class="primary" onclick="unlockResults()">解鎖</button>
+          </div>
+          <div id="pinError" class="error" style="margin-top:6px;"></div>
+        </div>
+        <div id="resultsTableWrap" style="display:none;max-height:420px;overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>抽籤者</th>
+                <th>抽到誰的禮物</th>
+                <th>注音提示</th>
+                <th>禮物真正名稱</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="closeResultsModal()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BUILTIN_PLAYERS = [
+      { name: "林芝均", hint: "ㄆㄍㄉㄉ", gift: "蘋果地墊" },
+      { name: "朱芯涔", hint: "ㄅㄎㄇㄎㄅ", gift: "寶可夢卡包" },
+      { name: "吳欣芸", hint: "ㄊㄅㄉㄇㄗ", gift: "特別的帽子" },
+      { name: "江玫臻", hint: "ㄒㄨㄑㄎㄌ", gift: "雪吻巧克力" },
+      { name: "翁睿妍", hint: "ㄨㄕㄓㄊ", gift: "衛生紙套" },
+      { name: "陳姵圻", hint: "ㄕㄋㄒㄅ", gift: "收納小包" },
+      { name: "程鈺涵", hint: "ㄅㄜㄨㄨ", gift: "白鵝娃娃" },
+      { name: "彤彤琳", hint: "ㄨㄧㄌㄆㄗㄏㄌㄩㄅㄉ", gift: "無印良品綜合兩用筆袋" },
+      { name: "林金蕙", hint: "ㄏㄅㄘㄐ", gift: "環保餐具" },
+      { name: "謝芯彤", hint: "ㄔㄉ", gift: "吃的" },
+      { name: "鄭伊淇", hint: "ㄕㄩㄨㄐㄒㄨ", gift: "實用文具小物" },
+      { name: "王映涵", hint: "ㄐ一ㄨㄐ", gift: "解壓玩具" }
+    ];
+
+    const STORAGE_KEY = "gift_exchange_state_v1";
+
+    let state = loadState();
+    let selectedPlayer = state.players[0]?.name || "";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.players) && parsed.players.length > 0) {
+            return {
+              players: parsed.players,
+              exclusions: parsed.exclusions || {},
+              assignments: parsed.assignments || {},
+              hostPin: parsed.hostPin || "1234",
+              sourceLabel: parsed.sourceLabel || "已載入本機儲存資料"
+            };
+          }
+        }
+      } catch (_) {}
+      return {
+        players: BUILTIN_PLAYERS.map(p => ({ ...p })),
+        exclusions: {},
+        assignments: {},
+        hostPin: "1234",
+        sourceLabel: "已載入內建 12 位玩家"
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function resetBuiltInData() {
+      state.players = BUILTIN_PLAYERS.map(p => ({ ...p }));
+      state.exclusions = {};
+      state.assignments = {};
+      state.sourceLabel = "已重設為內建 12 位玩家";
+      selectedPlayer = state.players[0]?.name || "";
+      saveState();
+      renderAll();
+    }
+
+    function encodeHintToken(hint) {
+      const bytes = new TextEncoder().encode(JSON.stringify({ h: hint, t: Date.now() }));
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function decodeHintToken(token) {
+      const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+      const bin = atob(pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      return data.h || "";
+    }
+
+    function checkPlayerHashView() {
+      const hash = window.location.hash || "";
+      const match = hash.match(/#gift=(.+)$/);
+      if (!match) return false;
+      try {
+        const hint = decodeHintToken(match[1]);
+        document.getElementById("hostView").style.display = "none";
+        document.getElementById("playerView").style.display = "block";
+        document.getElementById("playerHintText").textContent = hint || "無提示";
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function renderAll() {
+      document.getElementById("sourceBadge").textContent = state.sourceLabel;
+      document.getElementById("playerCount").textContent = state.players.length;
+      if (!state.players.some(p => p.name === selectedPlayer)) {
+        selectedPlayer = state.players[0]?.name || "";
+      }
+      renderPlayerList();
+      renderExcludeGrid();
+      renderLinksTable();
+    }
+
+    function renderPlayerList() {
+      const ul = document.getElementById("playerList");
+      ul.innerHTML = "";
+      state.players.forEach(p => {
+        const li = document.createElement("li");
+        li.className = "player-item" + (p.name === selectedPlayer ? " active" : "");
+        const exCount = (state.exclusions[p.name] || []).length;
+        li.innerHTML = `
+          <div>
+            <div><strong>${escapeHtml(p.name)}</strong></div>
+            <div class="player-meta">提示：${escapeHtml(p.hint)}</div>
+          </div>
+          <span class="player-meta">排除 ${exCount} 人</span>
+        `;
+        li.onclick = () => {
+          selectedPlayer = p.name;
+          renderPlayerList();
+          renderExcludeGrid();
+        };
+        ul.appendChild(li);
+      });
+    }
+
+    function renderExcludeGrid() {
+      const grid = document.getElementById("excludeGrid");
+      document.getElementById("excludeTitle").textContent = `排除規則設定 — ${selectedPlayer || "未選擇"}`;
+      document.getElementById("selectedPlayerLabel").textContent = selectedPlayer || "未選擇";
+      grid.innerHTML = "";
+      if (!selectedPlayer) return;
+
+      const currentEx = new Set(state.exclusions[selectedPlayer] || []);
+      state.players.forEach(other => {
+        if (other.name === selectedPlayer) return;
+        const checked = currentEx.has(other.name);
+        const label = document.createElement("label");
+        label.className = "exclude-chip" + (checked ? " excluded" : "");
+        label.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} /> <span>${escapeHtml(other.name)}</span>`;
+        label.querySelector("input").onchange = (e) => {
+          const next = new Set(state.exclusions[selectedPlayer] || []);
+          if (e.target.checked) next.add(other.name);
+          else next.delete(other.name);
+          state.exclusions[selectedPlayer] = Array.from(next);
+          saveState();
+          renderPlayerList();
+          renderExcludeGrid();
+        };
+        grid.appendChild(label);
+      });
+    }
+
+    function clearCurrentExclusions() {
+      if (!selectedPlayer) return;
+      state.exclusions[selectedPlayer] = [];
+      saveState();
+      renderPlayerList();
+      renderExcludeGrid();
+    }
+
+    function addPlayer(e) {
+      e.preventDefault();
+      const name = document.getElementById("newName").value.trim();
+      const hint = document.getElementById("newHint").value.trim();
+      const gift = document.getElementById("newGift").value.trim();
+      if (!name || !hint) return;
+      if (state.players.some(p => p.name === name)) {
+        document.getElementById("drawMsg").textContent = "已有相同姓名的玩家。";
+        return;
+      }
+      state.players.push({ name, hint, gift });
+      state.assignments = {};
+      saveState();
+      e.target.reset();
+      renderAll();
+    }
+
+    function runDraw() {
+      const msg = document.getElementById("drawMsg");
+      msg.textContent = "";
+      const names = state.players.map(p => p.name);
+      if (names.length < 2) {
+        msg.textContent = "至少需要 2 位玩家才能抽籤。";
+        return;
+      }
+
+      const pool = [...names];
+      const result = {};
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function backtrack(idx) {
+        if (idx === names.length) return true;
+        const giver = names[idx];
+        const forbidden = new Set(state.exclusions[giver] || []);
+        forbidden.add(giver);
+
+        const candidates = shuffle(pool.filter(receiver => !forbidden.has(receiver)));
+        for (const receiver of candidates) {
+          result[giver] = receiver;
+          const pos = pool.indexOf(receiver);
+          pool.splice(pos, 1);
+          if (backtrack(idx + 1)) return true;
+          pool.splice(pos, 0, receiver);
+          delete result[giver];
+        }
+        return false;
+      }
+
+      if (!backtrack(0)) {
+        msg.textContent = "目前排除規則過嚴，找不到合法配對，請調整排除名單。";
+        return;
+      }
+
+      state.assignments = result;
+      saveState();
+      renderLinksTable();
+      document.getElementById("statusText").textContent = "抽籤完成！可複製或匯出人名與專屬連結。";
+    }
+
+    function getNameLinkRows() {
+      const baseUrl = window.location.href.split("#")[0];
+      const playerMap = Object.fromEntries(state.players.map(p => [p.name, p]));
+      return state.players.map(p => {
+        const receiverName = state.assignments[p.name];
+        const receiver = receiverName ? playerMap[receiverName] : null;
+        const link = receiver ? `${baseUrl}#gift=${encodeHintToken(receiver.hint)}` : "";
+        return { name: p.name, link };
+      });
+    }
+
+    function renderLinksTable() {
+      const tbody = document.getElementById("linksTableBody");
+      tbody.innerHTML = "";
+      const rows = getNameLinkRows();
+
+      rows.forEach((row, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(row.name)}</strong></td>
+          <td>${row.link ? '<span class="badge">已產生連結</span>' : '<span class="muted">尚未抽籤</span>'}</td>
+          <td>
+            <div class="link-box">
+              <input id="link-${i}" type="text" readonly value="${escapeAttr(row.link)}" placeholder="完成抽籤後產生" />
+            </div>
+          </td>
+          <td>
+            <button ${row.link ? "" : "disabled"} onclick="copyLink(${i})">複製</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function copyLink(i) {
+      const input = document.getElementById(`link-${i}`);
+      if (!input || !input.value) return;
+      navigator.clipboard?.writeText(input.value);
+      input.select();
+    }
+
+    async function copyAllNameLinks(btn) {
+      const rows = getNameLinkRows().filter(r => r.link);
+      const msg = document.getElementById("drawMsg");
+      if (!rows.length) {
+        msg.textContent = "請先完成抽籤再複製人名與連結清單。";
+        return;
+      }
+      msg.textContent = "";
+      const text = rows.map(r => `${r.name}\t${r.link}`).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = "已複製！";
+          setTimeout(() => (btn.textContent = orig), 1500);
+        }
+      } catch (_) {
+        downloadTextFile("交換禮物_人名與連結.txt", rows.map(r => `${r.name}: ${r.link}`).join("\n"));
+      }
+    }
+
+    function exportNameLinksCSV() {
+      const rows = getNameLinkRows();
+      const msg = document.getElementById("drawMsg");
+      if (!rows.some(r => r.link)) {
+        msg.textContent = "請先完成抽籤再匯出人名與連結 CSV。";
+        return;
+      }
+      msg.textContent = "";
+      const lines = ["玩家姓名,專屬連結"];
+      rows.forEach(r => {
+        lines.push([r.name, r.link].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      });
+      downloadTextFile("交換禮物_人名與連結.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+    }
+
+    function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8;") {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 500);
+    }
+
+    function openBackendModal() {
+      document.getElementById("hostPinInput").value = state.hostPin || "1234";
+      document.getElementById("backendModal").classList.add("open");
+    }
+    function closeBackendModal() {
+      document.getElementById("backendModal").classList.remove("open");
+    }
+
+    async function fetchFromBackend() {
+      const mode = document.getElementById("backendMode").value;
+      const endpoint = document.getElementById("backendEndpoint").value.trim();
+      const pin = document.getElementById("hostPinInput").value.trim() || "1234";
+      const fb = document.getElementById("backendFeedback");
+      fb.textContent = "讀取中...";
+
+      try {
+        let rows = [];
+        if (mode === "gsheet") {
+          const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(endpoint)}/gviz/tq?tqx=out:csv&range=A:C`;
+          const res = await fetch(url);
+          const csv = await res.text();
+          rows = parseCSV(csv).slice(1).map(r => ({
+            name: (r[0] || "").trim(),
+            hint: (r[1] || "").trim(),
+            gift: (r[2] || "").trim()
+          })).filter(r => r.name && r.hint);
+        } else {
+          const res = await fetch(endpoint);
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : (data.players || []);
+          rows = list.map(r => ({
+            name: String(r.name || r["我是誰"] || "").trim(),
+            hint: String(r.hint || r["請打出想要的禮物的注音文 EX:ㄘㄑㄊ"] || "").trim(),
+            gift: String(r.gift || r["禮物的真正名稱 EX:存錢筒"] || "").trim()
+          })).filter(r => r.name && r.hint);
+        }
+
+        if (!rows.length) throw new Error("未取得有效玩家資料");
+        state.players = rows;
+        state.assignments = {};
+        state.hostPin = pin;
+        state.sourceLabel = `已從後端載入 ${rows.length} 位玩家`;
+        saveState();
+        renderAll();
+        fb.textContent = `成功載入 ${rows.length} 位玩家。`;
+      } catch (err) {
+        fb.textContent = `讀取失敗（可能是權限或 CORS 限制）：${err.message}`;
+      }
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cur = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ",") { row.push(cur); cur = ""; }
+          else if (ch === "\n" || ch === "\r") {
+            if (ch === "\r" && next === "\n") i++;
+            row.push(cur); rows.push(row); row = []; cur = "";
+          } else cur += ch;
+        }
+      }
+      if (cur || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    function exportCSV() {
+      const playerMap = Object.fromEntries(state.players.map(p => [p.name, p]));
+      const lines = ["抽籤者,抽到誰,注音提示,禮物真正名稱"];
+      state.players.forEach(p => {
+        const recName = state.assignments[p.name] || "";
+        const rec = playerMap[recName] || { hint: "", gift: "" };
+        lines.push([p.name, recName, rec.hint, rec.gift].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      });
+      downloadTextFile("交換禮物抽籤結果.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+    }
+
+    function openHostResultsModal() {
+      document.getElementById("pinGate").style.display = "block";
+      document.getElementById("resultsTableWrap").style.display = "none";
+      document.getElementById("unlockPinInput").value = "";
+      document.getElementById("pinError").textContent = "";
+      document.getElementById("resultsModal").classList.add("open");
+    }
+
+    function closeResultsModal() {
+      document.getElementById("resultsModal").classList.remove("open");
+    }
+
+    function unlockResults() {
+      const input = document.getElementById("unlockPinInput").value.trim();
+      if (input !== (state.hostPin || "1234")) {
+        document.getElementById("pinError").textContent = "PIN 碼錯誤";
+        return;
+      }
+      const playerMap = Object.fromEntries(state.players.map(p => [p.name, p]));
+      const tbody = document.getElementById("resultsTableBody");
+      tbody.innerHTML = "";
+      state.players.forEach(p => {
+        const recName = state.assignments[p.name] || "尚未抽籤";
+        const rec = playerMap[recName] || { hint: "-", gift: "-" };
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(p.name)}</strong></td>
+          <td>${escapeHtml(recName)}</td>
+          <td>${escapeHtml(rec.hint)}</td>
+          <td>${escapeHtml(rec.gift || "-")}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById("pinGate").style.display = "none";
+      document.getElementById("resultsTableWrap").style.display = "block";
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s);
+    }
+
+    if (!checkPlayerHashView()) {
+      renderAll();
+    }
+  </script>
+</body>
+</html>
